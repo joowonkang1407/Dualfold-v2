@@ -13,11 +13,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Unzip project
+      - name: Find project
         run: |
-          ls -la
-          unzip -o DualFold.zip -d src
-          ls -R src | head -50
+          echo "== repo files =="; ls -la
+          for z in *.zip; do [ -f "$z" ] && unzip -o -q "$z" -d unzipped || true; done
+          F=$(find . -name settings.gradle -not -path '*/node_modules/*' | head -1)
+          if [ -z "$F" ]; then echo "settings.gradle 을 못 찾음 - DualFold.zip 업로드 확인"; exit 1; fi
+          echo "PROJ=$(dirname "$F")" >> "$GITHUB_ENV"
+          echo "project: $(dirname "$F")"
 
       - uses: actions/setup-java@v4
         with:
@@ -29,11 +32,10 @@ jobs:
           gradle-version: '8.9'
 
       - name: Build APK
-        working-directory: src/DualFold
-        run: gradle assembleDebug --no-daemon --stacktrace
+        run: cd "$PROJ" && gradle assembleDebug --no-daemon --stacktrace
 
       - name: Rename APK
-        run: cp src/DualFold/app/build/outputs/apk/debug/app-debug.apk DualFold.apk
+        run: cp "$PROJ/app/build/outputs/apk/debug/app-debug.apk" DualFold.apk
 
       - uses: actions/upload-artifact@v4
         with:
